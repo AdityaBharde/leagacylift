@@ -1,0 +1,9 @@
+[project]
+name = "legacylift"
+version = "0.1.0"
+description = "AI-assisted Oracle SQL and PL/SQL reporting migration tool to PySpark or BigQuery SQL"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
