@@ -321,6 +321,8 @@ def create_app(
                 "target_row_count": report.target_row_count,
                 "source_elapsed_ms": source_exec.elapsed_ms,
                 "target_elapsed_ms": target_exec.elapsed_ms,
+                "source_engine_label": source_exec.engine_label,
+                "target_engine_label": target_exec.engine_label,
                 "summary": report.summary,
             },
         )
@@ -465,7 +467,31 @@ def create_app(
     def export_migration(migration_id: str) -> dict[str, Any]:
         record = _get_or_404(migration_id)
         out_dir = export_base / migration_id
-        files = export_migration_bundle(record=record, output_dir=out_dir)
+        benchmark_info: dict[str, Any] = {}
+        events = store.get_audit_events(migration_id)
+        parity_events = [e for e in events if e.action == "PARITY_VALIDATED"]
+        if parity_events:
+            latest = parity_events[-1].details
+            benchmark_info = {
+                "fixture_version": latest.get("fixture_version"),
+                "timings_ms": {
+                    "source_elapsed_ms": latest.get("source_elapsed_ms"),
+                    "target_elapsed_ms": latest.get("target_elapsed_ms"),
+                },
+                "adapter_labels": {
+                    "source": latest.get(
+                        "source_engine_label",
+                        "DuckDB Oracle-Subset Local Emulator (NOT Oracle Database Free)",
+                    ),
+                    "target": latest.get(
+                        "target_engine_label",
+                        f"{record.target_dialect.value}_local_emulator",
+                    ),
+                },
+            }
+        files = export_migration_bundle(
+            record=record, output_dir=out_dir, benchmark_info=benchmark_info
+        )
         _log_event(
             store,
             migration_id=migration_id,
